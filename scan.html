@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitumen Info</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eef2f5; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .card { background: white; width: 100%; max-width: 400px; padding: 30px 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; }
+        .card h2 { color: #1976d2; margin-top: 0; margin-bottom: 20px; }
+        .info-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 16px; }
+        .info-label { color: #666; font-weight: bold; }
+        .info-value { color: #333; font-weight: bold; }
+        .remaining-value { color: #d9534f; font-size: 20px; font-weight: bold; }
+        #loading { color: #666; }
+    </style>
+</head>
+<body>
+
+<div class="card" id="info-card" style="display: none;">
+    <h2>Bitumen Information</h2>
+    <div class="info-row">
+        <span class="info-label">Supplier:</span>
+        <span class="info-value" id="disp-supplier"></span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Quantity (MT):</span>
+        <span class="info-value" id="disp-qty"></span>
+    </div>
+    <div class="info-row">
+        <span class="info-label">Arrival Date:</span>
+        <span class="info-value" id="disp-arrival"></span>
+    </div>
+    <div class="info-row" style="border-bottom: none; margin-top: 10px;">
+        <span class="info-label" style="font-size: 18px; line-height: 1.5;">Remaining MT:</span>
+        <span class="remaining-value" id="disp-remaining"></span>
+    </div>
+</div>
+
+<div id="loading">Loading data...</div>
+
+<script>
+    const supabaseUrl = 'https://yvtujoueyotncbvdlgyf.supabase.co'; 
+    const supabaseKey = 'sb_publishable_98O37WT0nSZVw2I9128JOg___CX38Dn'; 
+    const client = supabase.createClient(supabaseUrl, supabaseKey);
+
+    window.onload = async function() {
+        // 从网址里抓取二维码传过来的 ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const drumId = urlParams.get('id');
+
+        if (!drumId) {
+            document.getElementById('loading').innerText = "Invalid QR Code.";
+            return;
+        }
+
+        const { data, error } = await client.from('bitumen_drums').select('*').eq('id', drumId).single();
+
+        if (error || !data) {
+            document.getElementById('loading').innerText = "Data not found or deleted.";
+        } else {
+            // 把数据填进手机端页面里
+            document.getElementById('disp-supplier').innerText = data.supplier;
+            document.getElementById('disp-qty').innerText = data.quantity_mt + " MT";
+            document.getElementById('disp-arrival').innerText = data.arrival_date;
+            document.getElementById('disp-remaining').innerText = data.remaining_stock + " MT";
+            
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('info-card').style.display = 'block';
+        }
+    };
+</script>
+</body>
+</html>
