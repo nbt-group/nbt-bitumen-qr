@@ -3,62 +3,318 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bitumen Drum Details</title>
+    <title>Bitumen Inventory Admin</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; background: #f4f4f9; }
-        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        h2 { color: #333; border-bottom: 2px solid #ff9800; padding-bottom: 10px; margin-top: 0; }
-        .row { margin: 15px 0; font-size: 1.1em; display: flex; justify-content: space-between; border-bottom: 1px solid #eee; padding-bottom: 5px;}
-        .label { color: #666; font-weight: bold; }
-        .value { color: #222; font-weight: bold; }
-        #error { color: red; display: none; font-weight: bold; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 0; margin: 0; background: #eef2f5; color: #333; }
+        
+        #global-login-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+        .login-card { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; width: 320px; }
+        .login-card h2 { margin-top: 0; color: #0056b3; margin-bottom: 10px; }
+        .login-card p { color: #6c757d; font-size: 14px; margin-bottom: 25px; }
+        .login-card input { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+        .login-card button { width: 100%; padding: 10px; background-color: #0056b3; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 15px; }
+        .login-card button:hover { background-color: #004494; }
+
+        #admin-section { padding: 20px; max-width: 1200px; margin: auto; }
+        .box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .header-container { display: flex; justify-content: space-between; align-items: center; }
+        .logout-btn { padding: 8px 15px; background: #d9534f; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        .logout-btn:hover { background: #c9302c; }
+        
+        .box h2 { margin-top: 0; color: #1976d2; font-size: 18px; }
+        
+        .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .input-group label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; font-weight: bold; }
+        .input-group input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; }
+        
+        .action-btn { padding: 8px 15px; background: #1976d2; color: white; border: none; cursor: pointer; border-radius: 4px; width: 100%; font-size: 15px; }
+        .action-btn:hover { background: #115293; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9em; }
+        th, td { padding: 10px; border: 1px solid #ddd; text-align: left; vertical-align: middle; }
+        th { background: #f4f4f4; }
+        
+        .date-edit-input { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; width: 125px; cursor: pointer; }
+        .date-edit-input:focus { border-color: #1976d2; outline: none; }
+
+        @media (max-width: 950px) {
+            table, thead, tbody, th, td, tr { display: block; }
+            th { display: none; }
+            td { position: relative; padding-left: 45%; text-align: right; }
+            td::before { content: attr(data-label); position: absolute; left: 10px; width: 40%; padding-right: 10px; white-space: nowrap; text-align: left; font-weight: bold; }
+        }
     </style>
 </head>
 <body>
 
-<div class="card">
-    <h2>Bitumen Drum Info</h2>
-    <div id="loading">Loading data...</div>
-    <div id="error">Data not found. Please verify the QR code.</div>
-    
-    <div id="data-container" style="display: none;">
-        <div class="row"><span class="label">Supplier:</span> <span class="value" id="val-supplier"></span></div>
-        <div class="row"><span class="label">Arrival Date:</span> <span class="value" id="val-date"></span></div>
-        <div class="row"><span class="label">Remaining Stock:</span> <span class="value" id="val-stock" style="color:#d32f2f;"></span></div>
+<div id="global-login-screen">
+    <div class="login-card">
+        <h2>Bitumen Inventory</h2>
+        <p>Please login to view data.</p>
+        <input type="email" id="login-email" placeholder="gmail">
+        <input type="password" id="login-password" placeholder="Password">
+        <button onclick="loginUser()" id="login-btn">Login</button>
+    </div>
+</div>
+
+<div id="admin-section" style="display: none;">
+    <div class="box header-container">
+        <h2 style="margin: 0; color: #333;">System Dashboard</h2>
+        <button class="logout-btn" onclick="logoutUser()">Logout</button>
+    </div>
+
+    <div class="box">
+        <h2>1. Register New Bitumen Purchase</h2>
+        <div class="input-grid">
+            <div class="input-group">
+                <label>Supplier</label>
+                <input type="text" id="new-supplier">
+            </div>
+            <div class="input-group">
+                <label>Quantity (MT)</label>
+                <input type="number" id="new-quantity-mt" step="0.01">
+            </div>
+            <div class="input-group">
+                <label>Total Cost (RM)</label>
+                <input type="number" id="new-price" step="0.01">
+            </div>
+            <div class="input-group">
+                <label>Cost/MT (RM)</label>
+                <input type="number" id="new-cost-per-mt" step="0.01">
+            </div>
+            <div class="input-group">
+                <label>Arrival Date</label>
+                <input type="date" id="new-date">
+            </div>
+            <div class="input-group">
+                <label>Payment Date</label>
+                <input type="date" id="new-payment-date">
+            </div>
+        </div>
+        <button class="action-btn" onclick="addDrum()">Add to Database</button>
+    </div>
+
+    <div class="box">
+        <h2>2. Real-time Inventory & Deductions</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Supplier</th>
+                    <th>Qty (MT)</th>
+                    <th>Total Cost (RM)</th>
+                    <th>Cost/MT (RM)</th>
+                    <th>Payment Date</th>
+                    <th>Arrival Date</th>
+                    <th>Remaining (MT)</th>
+                    <th style="text-align: center;">QR Code</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="drum-list">
+                <!-- List loads here -->
+            </tbody>
+        </table>
+    </div>
+</div>
+    <!-- QR Code 弹窗 -->
+<div id="qr-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center;">
+    <div style="background: white; padding: 20px; border-radius: 8px; text-align: center; position: relative; width: 250px;">
+        <span onclick="closeQRCode()" style="position: absolute; top: 10px; right: 15px; cursor: pointer; font-size: 20px; font-weight: bold; color: #333;">&times;</span>
+        <h3 style="margin-top: 0; color: #1976d2;">QR Code</h3>
+        <img id="qr-image" src="" alt="QR Code" style="width: 150px; height: 150px; margin-bottom: 10px;">
+        <div id="qr-id-text" style="font-size: 11px; color: #666; word-break: break-all;"></div>
     </div>
 </div>
 
 <script>
-    // 1. Supabase URL and Key
     const supabaseUrl = 'https://yvtujoueyotncbvdlgyf.supabase.co'; 
     const supabaseKey = 'sb_publishable_98O37WT0nSZVw2I9128JOg___CX38Dn'; 
     const client = supabase.createClient(supabaseUrl, supabaseKey);
 
-    // 2. Get ID from URL
-    const urlParams = new URLSearchParams(window.location.search);
-    const drumId = urlParams.get('id');
+    window.onload = async function() {
+        await client.auth.signOut();
+        document.getElementById('global-login-screen').style.display = 'flex';
+        document.getElementById('admin-section').style.display = 'none';
+    };
 
-    async function fetchData() {
-        if (!drumId) {
-            document.getElementById('loading').style.display = 'none';
-            document.getElementById('error').style.display = 'block';
+    function showDashboard() {
+        document.getElementById('global-login-screen').style.display = 'none';
+        document.getElementById('admin-section').style.display = 'block';
+        fetchAllDrums(); 
+    }
+
+    async function loginUser() {
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+        const loginBtn = document.getElementById('login-btn');
+        
+        if (!email || !password) {
+            alert("Please enter both email and password.");
             return;
         }
 
-        const { data, error } = await client.from('bitumen_drums').select('*').eq('id', drumId).single();
-        document.getElementById('loading').style.display = 'none';
+        loginBtn.textContent = "Verifying...";
+        loginBtn.disabled = true;
+        
+        const { data, error } = await client.auth.signInWithPassword({
+            email: email,
+            password: password,
+        });
 
-        if (error || !data) {
-            document.getElementById('error').style.display = 'block';
+        loginBtn.textContent = "Login";
+        loginBtn.disabled = false;
+
+        if (error) {
+            alert("Login Failed: " + error.message);
         } else {
-            document.getElementById('val-supplier').innerText = data.supplier;
-            document.getElementById('val-date').innerText = data.arrival_date;
-            document.getElementById('val-stock').innerText = data.remaining_stock + " Drum";
-            document.getElementById('data-container').style.display = 'block';
+            document.getElementById('login-password').value = '';
+            showDashboard();
         }
     }
-    fetchData();
+
+    async function logoutUser() {
+        await client.auth.signOut();
+        document.getElementById('admin-section').style.display = 'none';
+        document.getElementById('global-login-screen').style.display = 'flex';
+        document.getElementById('drum-list').innerHTML = ''; 
+    }
+
+    async function addDrum() {
+        const supplier = document.getElementById('new-supplier').value;
+        const quantityMt = parseFloat(document.getElementById('new-quantity-mt').value);
+        const totalPrice = document.getElementById('new-price').value;
+        const costPerMt = document.getElementById('new-cost-per-mt').value; 
+        const arrivalDate = document.getElementById('new-date').value;
+        const paymentDate = document.getElementById('new-payment-date').value;
+
+        if(!supplier || !quantityMt || !totalPrice || !costPerMt || !arrivalDate) {
+            return alert("Please fill in all required fields!");
+        }
+
+        const { data, error } = await client.from('bitumen_drums').insert([
+            { 
+                supplier: supplier, 
+                quantity_mt: quantityMt,
+                remaining_stock: quantityMt, 
+                total_cost: totalPrice,
+                cost_per_mt: costPerMt, 
+                arrival_date: arrivalDate, 
+                payment_date: paymentDate || null
+            }
+        ]);
+
+        if (error) alert("Failed to add: " + error.message);
+        else {
+            alert("Added successfully! Initial stock set to " + quantityMt + " MT.");
+            fetchAllDrums(); 
+            document.getElementById('new-supplier').value = '';
+            document.getElementById('new-quantity-mt').value = '';
+            document.getElementById('new-price').value = '';
+            document.getElementById('new-cost-per-mt').value = '';
+            document.getElementById('new-date').value = '';
+            document.getElementById('new-payment-date').value = '';
+        }
+    }
+
+    async function fetchAllDrums() {
+        const { data, error } = await client.from('bitumen_drums').select('*').order('supplier', { ascending: true });
+        
+        const tbody = document.getElementById('drum-list');
+        tbody.innerHTML = "";
+
+        if (error) {
+            console.error("Fetch error:", error);
+            return;
+        }
+
+        if (data) {
+            data.forEach(drum => {
+                const tr = document.createElement('tr');
+                const mt = drum.quantity_mt || '-';
+                const cost = drum.total_cost ? `RM ${drum.total_cost}` : '-';
+                const costPerMt = drum.cost_per_mt ? `RM ${drum.cost_per_mt}` : '-';
+                
+                tr.innerHTML = `
+                    <td data-label="Supplier">${drum.supplier}</td>
+                    <td data-label="Qty (MT)">${mt}</td>
+                    <td data-label="Total Cost (RM)">${cost}</td>
+                    <td data-label="Cost/MT (RM)" style="color:#2ca02c; font-weight:bold;">${costPerMt}</td>
+                    <td data-label="Payment Date">
+                        <input type="date" class="date-edit-input" value="${drum.payment_date || ''}" onchange="updatePaymentDate('${drum.id}', this.value)">
+                    </td>
+                    <td data-label="Arrival Date">${drum.arrival_date}</td>
+                    <td data-label="Remaining (MT)" style="color:red; font-weight:bold; font-size: 16px;">${drum.remaining_stock}</td>
+                    
+                    <!-- 这里显示二维码图片 -->
+                   <td data-label="QR Code" style="text-align: center;">
+                        <button style="background:#1976d2; padding:6px 10px; border:none; color:white; border-radius:4px; cursor:pointer; font-size:12px;" onclick="viewQRCode('${drum.id}')">View Code</button>
+                    </td>
+                    
+                    <td data-label="Action">
+                        <input type="number" id="deduct-${drum.id}" placeholder="Deduct MT?" step="0.01" style="width:95px; padding:6px; margin-right:5px; border:1px solid #ccc; border-radius:4px;">
+                        <button style="background:#ff9800; padding:6px 12px; border:none; color:white; border-radius:4px; cursor:pointer; font-weight:bold;" onclick="deductStock('${drum.id}', ${drum.remaining_stock})">Deduct</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    }
+
+    async function updatePaymentDate(id, newDate) {
+        const { error } = await client.from('bitumen_drums').update({ payment_date: newDate || null }).eq('id', id);
+        
+        if (error) {
+            alert("Failed to update payment date: " + error.message);
+        } else {
+            console.log("Payment date successfully updated in cloud.");
+        }
+    }
+
+    async function deductStock(id, currentStock) {
+        const usedAmount = parseFloat(document.getElementById(`deduct-${id}`).value);
+        if (!usedAmount || !usedAmount <= 0) return alert("Please enter a valid amount to deduct.");
+
+        const newStock = parseFloat((currentStock - usedAmount).toFixed(2));
+        if (newStock < 0) return alert("Deduction amount cannot exceed remaining stock!");
+
+        if (newStock === 0) {
+            // 如果扣完正好等于 0，直接从数据库删除
+            const { error } = await client.from('bitumen_drums').delete().eq('id', id);
+            if (error) {
+                alert("Delete failed: " + error.message);
+            } else {
+                alert("Stock fully used! Item automatically removed.");
+                fetchAllDrums();
+            }
+        } else {
+            // 如果还没用完，正常更新剩余数量
+            const { error } = await client.from('bitumen_drums').update({ remaining_stock: newStock }).eq('id', id);
+            if (error) {
+                alert("Update failed: " + error.message);
+            } else {
+                alert("Deducted successfully!");
+                fetchAllDrums(); 
+            }
+        }
+    }
+
+       function viewQRCode(id) {
+        // 强制使用你真实的 GitHub Pages 网址前缀
+        const baseUrl = 'https://jackienbtbase-cloud.github.io/Bitumendrum';
+        const scanUrl = baseUrl + '/scan.html?id=' + id;
+        
+        const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(scanUrl)}`;
+        
+        document.getElementById('qr-image').src = qrCodeUrl;
+        document.getElementById('qr-id-text').innerText = "Scan to view details";
+        document.getElementById('qr-modal').style.display = 'flex';
+    }
+    
+        function closeQRCode() {
+            document.getElementById('qr-modal').style.display = 'none';
+        }
+     
 </script>
 </body>
 </html>
