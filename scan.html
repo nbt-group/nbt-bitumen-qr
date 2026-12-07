@@ -6,19 +6,35 @@
     <title>Bitumen Info</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
+        * { box-sizing: border-box; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eef2f5; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-        .card { background: white; width: 100%; max-width: 400px; padding: 30px 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; }
-        .card h2 { color: #1976d2; margin-top: 0; margin-bottom: 20px; }
-        .info-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 16px; }
+        .card { background: white; width: 100%; max-width: 400px; padding: 30px 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,.1); text-align: center; }
+        .card h2 { color: #1976d2; margin: 0 0 20px; }
+        .info-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 16px; text-align: left; }
         .info-label { color: #666; font-weight: bold; }
-        .info-value { color: #333; font-weight: bold; }
-        .remaining-value { color: #d9534f; font-size: 20px; font-weight: bold; }
-        #loading { color: #666; }
+        .info-value { color: #333; font-weight: bold; text-align: right; word-break: break-word; }
+
+        .remaining-box { margin-top: 20px; }
+        .remaining-label { color: #666; font-weight: bold; font-size: 16px; }
+        .remaining-value { font-size: 34px; font-weight: bold; margin: 4px 0 10px; }
+        .bar { height: 12px; background: #e6e9ec; border-radius: 6px; overflow: hidden; }
+        .bar-fill { height: 100%; width: 0; border-radius: 6px; transition: width .6s; }
+        .percent { margin-top: 6px; font-size: 13px; color: #777; }
+
+        .level-ok   { color: #2e7d32; } .level-ok   .bar-fill, .bar-fill.level-ok   { background: #2e7d32; }
+        .level-mid  { color: #ef6c00; } .level-mid  .bar-fill, .bar-fill.level-mid  { background: #ef6c00; }
+        .level-low  { color: #d9534f; } .level-low  .bar-fill, .bar-fill.level-low  { background: #d9534f; }
+
+        .refresh-btn { margin-top: 22px; padding: 9px 20px; background: #1976d2; color: white; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+        .refresh-btn:disabled { opacity: .6; }
+        .updated { margin-top: 10px; font-size: 12px; color: #999; }
+        #status { color: #666; }
+        #status.error { color: #d9534f; }
     </style>
 </head>
 <body>
 
-<div class="card" id="info-card" style="display: none;">
+<div class="card" id="info-card" style="display:none;">
     <h2>Bitumen Information</h2>
     <div class="info-row">
         <span class="info-label">Supplier:</span>
@@ -32,44 +48,92 @@
         <span class="info-label">Arrival Date:</span>
         <span class="info-value" id="disp-arrival"></span>
     </div>
-    <div class="info-row" style="border-bottom: none; margin-top: 10px;">
-        <span class="info-label" style="font-size: 18px; line-height: 1.5;">Remaining MT:</span>
-        <span class="remaining-value" id="disp-remaining"></span>
+
+    <div class="remaining-box" id="remaining-box">
+        <div class="remaining-label">Remaining MT</div>
+        <div class="remaining-value" id="disp-remaining"></div>
+        <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+        <div class="percent" id="disp-percent"></div>
     </div>
+
+    <button class="refresh-btn" id="refresh-btn">Refresh</button>
+    <div class="updated" id="disp-updated"></div>
 </div>
 
-<div id="loading">Loading data...</div>
+<div id="status">Loading data...</div>
 
 <script>
-    const supabaseUrl = 'https://yvtujoueyotncbvdlgyf.supabase.co'; 
-    const supabaseKey = 'sb_publishable_98O37WT0nSZVw2I9128JOg___CX38Dn'; 
-    const client = supabase.createClient(supabaseUrl, supabaseKey);
+    const SUPABASE_URL = 'https://yvtujoueyotncbvdlgyf.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_98O37WT0nSZVw2I9128JOg___CX38Dn';
 
-    window.onload = async function() {
-        // 从网址里抓取二维码传过来的 ID
-        const urlParams = new URLSearchParams(window.location.search);
-        const drumId = urlParams.get('id');
+    // Which table/view to read. Change to 'bitumen_public' after you create the
+    // view in supabase_setup.sql (it hides cost & payment data from staff).
+    const SOURCE = 'bitumen_drums';
 
-        if (!drumId) {
-            document.getElementById('loading').innerText = "Invalid QR Code.";
-            return;
+    const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const $ = id => document.getElementById(id);
+
+    const drumId = new URLSearchParams(window.location.search).get('id');
+
+    const fmtNum = n => Number(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function fmtDate(s) {
+        if (!s) return '-';
+        const d = new Date(s + 'T00:00:00');
+        return isNaN(d) ? s : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function showStatus(msg, isError) {
+        const el = $('status');
+        el.textContent = msg;
+        el.className = isError ? 'error' : '';
+        el.style.display = 'block';
+        $('info-card').style.display = 'none';
+    }
+
+    async function loadData() {
+        if (!drumId) return showStatus('Invalid QR Code.', true);
+
+        const btn = $('refresh-btn');
+        btn.disabled = true;
+
+        try {
+            const { data, error } = await client.from(SOURCE)
+                .select('supplier, quantity_mt, arrival_date, remaining_stock')
+                .eq('id', drumId)
+                .maybeSingle();
+
+            if (error) throw error;
+            if (!data) return showStatus('Data not found or already used up.', true);
+
+            // textContent (not innerHTML) so any text from the database is shown safely
+            $('disp-supplier').textContent = data.supplier;
+            $('disp-qty').textContent = fmtNum(data.quantity_mt) + ' MT';
+            $('disp-arrival').textContent = fmtDate(data.arrival_date);
+            $('disp-remaining').textContent = fmtNum(data.remaining_stock) + ' MT';
+
+            // Remaining percentage bar
+            const total = Number(data.quantity_mt) || 0;
+            const pct = total > 0 ? Math.max(0, Math.min(100, (data.remaining_stock / total) * 100)) : 0;
+            const level = pct > 50 ? 'level-ok' : pct > 20 ? 'level-mid' : 'level-low';
+            $('remaining-box').className = 'remaining-box ' + level;
+            $('bar-fill').className = 'bar-fill ' + level;
+            $('bar-fill').style.width = pct + '%';
+            $('disp-percent').textContent = pct.toFixed(0) + '% remaining';
+            $('disp-updated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+
+            $('status').style.display = 'none';
+            $('info-card').style.display = 'block';
+        } catch (err) {
+            console.error(err);
+            showStatus('Could not load data. Please check your connection and try again.', true);
+        } finally {
+            btn.disabled = false;
         }
+    }
 
-        const { data, error } = await client.from('bitumen_drums').select('*').eq('id', drumId).single();
-
-        if (error || !data) {
-            document.getElementById('loading').innerText = "Data not found or deleted.";
-        } else {
-            // 把数据填进手机端页面里
-            document.getElementById('disp-supplier').innerText = data.supplier;
-            document.getElementById('disp-qty').innerText = data.quantity_mt + " MT";
-            document.getElementById('disp-arrival').innerText = data.arrival_date;
-            document.getElementById('disp-remaining').innerText = data.remaining_stock + " MT";
-            
-            document.getElementById('loading').style.display = 'none';
-            document.getElementById('info-card').style.display = 'block';
-        }
-    };
+    $('refresh-btn').addEventListener('click', loadData);
+    loadData();
 </script>
 </body>
 </html>
