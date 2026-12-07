@@ -5,174 +5,284 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bitumen Inventory Admin</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
     <style>
+        :root {
+            --blue-900:#16336b; --blue-700:#1d4ed8; --blue-600:#2563eb; --blue-500:#3b82f6; --blue-100:#dbeafe; --blue-50:#eff6ff;
+            --bg:#f4f7fb; --card:#ffffff; --text:#1f2937; --muted:#64748b; --line:#e2e8f0; --danger:#dc2626; --ok:#15803d;
+            --radius:10px;
+        }
         * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: #eef2f5; color: #333; }
-        button { font-family: inherit; cursor: pointer; border: none; border-radius: 4px; color: white; }
-        button:disabled { opacity: .6; cursor: not-allowed; }
+        body { font-family: -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14.5px; margin: 0; background: var(--bg); color: var(--text); }
+        button { font-family: inherit; cursor: pointer; border: none; border-radius: 8px; }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+        :focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+        .primary-btn { background: var(--blue-600); color: #fff; padding: 10px 18px; font-weight: 600; font-size: 14.5px; }
+        .primary-btn:hover:not(:disabled) { background: var(--blue-700); }
+        .ghost-btn { background: #fff; color: var(--text); padding: 10px 18px; font-weight: 500; font-size: 14.5px; border: 1px solid #cbd5e1; }
+        .ghost-btn:hover { background: #f8fafc; }
 
         /* ---------- Login ---------- */
-        #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
-        .login-card { background: white; padding: 40px 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,.1); text-align: center; width: 100%; max-width: 340px; }
-        .login-card h2 { margin: 0 0 8px; color: #0056b3; }
-        .login-card p { color: #6c757d; font-size: 14px; margin: 0 0 24px; }
-        .login-card input { width: 100%; padding: 10px; margin-bottom: 14px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
-        .login-card button { width: 100%; padding: 10px; background: #0056b3; font-weight: bold; font-size: 15px; }
-        .login-card button:hover:not(:disabled) { background: #004494; }
+        #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; background: linear-gradient(180deg, var(--blue-50), var(--bg)); }
+        .login-card { background: var(--card); padding: 34px 30px 30px; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(30,64,175,.08); width: 100%; max-width: 360px; text-align: center; }
+        .login-logo { width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 18px; background: #f5b82e; display: grid; place-items: center; }
+        .login-logo svg { width: 44px; height: 44px; display: block; }
+        .login-card h2 { margin: 0 0 4px; font-size: 21px; }
+        .login-card p { color: var(--muted); margin: 0 0 22px; }
+        .login-card input { width: 100%; padding: 11px 12px; margin-bottom: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+        .login-card input:focus { border-color: var(--blue-500); outline: none; box-shadow: 0 0 0 3px var(--blue-100); }
+        .login-card button { width: 100%; margin-top: 4px; padding: 11px; background: var(--blue-600); color: #fff; font-weight: 600; font-size: 15px; }
+        .login-card button:hover:not(:disabled) { background: var(--blue-700); }
 
-        /* ---------- Dashboard ---------- */
-        #admin-section { padding: 20px; max-width: 1200px; margin: auto; }
-        .box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
-        .box h2 { margin: 0 0 15px; color: #1976d2; font-size: 18px; }
-        .header-container { display: flex; justify-content: space-between; align-items: center; }
-        .header-container h2 { margin: 0; color: #333; }
-        .logout-btn { padding: 8px 15px; background: #d9534f; }
-        .logout-btn:hover { background: #c9302c; }
+        .login-logo svg, .brand-badge svg { fill: none; stroke: #1f2a37; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-        .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin-bottom: 15px; }
-        .input-group label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; font-weight: bold; }
-        .input-group input { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; }
-        .input-group input:focus, .date-edit-input:focus { border-color: #1976d2; outline: none; }
-        .hint { font-size: 11px; color: #999; margin-top: 3px; }
-        .action-btn { padding: 10px 15px; background: #1976d2; width: 100%; font-size: 15px; }
-        .action-btn:hover:not(:disabled) { background: #115293; }
+        /* ---------- Top bar ---------- */
+        .topbar { background: var(--blue-700); color: #fff; }
+        .topbar-inner { max-width: 1240px; margin: auto; padding: 0 28px; height: 58px; display: flex; justify-content: space-between; align-items: center; }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand-badge { width: 40px; height: 40px; border-radius: 10px; background: #f5b82e; display: grid; place-items: center; }
+        .brand-badge svg { width: 26px; height: 26px; display: block; }
+        .brand-name { font-size: 17px; font-weight: 600; }
+        .logout-btn { padding: 7px 14px; background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.35); font-size: 14px; }
+        .logout-btn:hover { background: rgba(255,255,255,.22); }
 
-        .list-header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-        .list-header h2 { margin: 0; }
-        .summary { font-size: 14px; color: #555; }
-        .summary b { color: #d9534f; }
-        #search { padding: 8px; border: 1px solid #ccc; border-radius: 4px; min-width: 200px; }
+        /* ---------- Page ---------- */
+        .content { max-width: 1240px; margin: auto; padding: 26px 28px 40px; }
+        .page-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+        .page-head h1 { margin: 0; font-size: 24px; font-weight: 700; color: var(--blue-900); }
+        .page-head p { margin: 4px 0 0; color: var(--muted); }
 
-        table { width: 100%; border-collapse: collapse; font-size: .9em; }
-        th, td { padding: 10px; border: 1px solid #ddd; text-align: left; vertical-align: middle; }
-        th { background: #f4f4f4; }
-        .remaining { color: #d9534f; font-weight: bold; font-size: 16px; }
-        .cost-mt { color: #2ca02c; font-weight: bold; }
-        .empty { text-align: center; color: #888; padding: 25px; }
-        .date-edit-input { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; width: 135px; }
-        .deduct-input { width: 95px; padding: 6px; margin-right: 5px; border: 1px solid #ccc; border-radius: 4px; }
-        .btn-qr { background: #1976d2; padding: 6px 10px; font-size: 12px; }
-        .btn-deduct { background: #ff9800; padding: 6px 12px; font-weight: bold; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; border-left: 4px solid var(--blue-500); }
+        .stat-label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+        .stat-value { display: block; font-size: 24px; font-weight: 700; color: var(--blue-900); font-variant-numeric: tabular-nums; }
 
-        @media (max-width: 950px) {
-            table, thead, tbody, th, td, tr { display: block; }
-            th { display: none; }
-            td { position: relative; padding-left: 45%; text-align: right; }
-            td::before { content: attr(data-label); position: absolute; left: 10px; width: 40%; padding-right: 10px; white-space: nowrap; text-align: left; font-weight: bold; }
-            td.empty { padding-left: 10px; text-align: center; }
-            td.empty::before { content: none; }
-        }
+        .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+        .panel-bar { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; }
+        #search { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; width: 300px; max-width: 100%; font: inherit; background: #fff; }
+        #search:focus, .date-edit-input:focus { border-color: var(--blue-500); outline: none; box-shadow: 0 0 0 3px var(--blue-100); }
 
-        /* ---------- QR modal ---------- */
-        #qr-modal { display: none; position: fixed; z-index: 1000; inset: 0; background: rgba(0,0,0,.5); align-items: center; justify-content: center; }
-        .modal-card { background: white; padding: 20px; border-radius: 8px; text-align: center; position: relative; width: 280px; }
-        .modal-close { position: absolute; top: 6px; right: 12px; cursor: pointer; font-size: 24px; font-weight: bold; color: #333; background: none; }
-        .modal-card h3 { margin: 0 0 12px; color: #1976d2; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+        th, td { padding: 12px 16px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
+        th { background: var(--blue-50); color: #334155; font-weight: 600; font-size: 13px; white-space: nowrap; }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr:hover td { background: #f8fbff; }
+        td:first-child { font-weight: 600; color: var(--blue-900); }
+        .num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+        .date-edit-input { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 14px; width: 140px; background: #fff; }
+        .btn-qr { background: var(--blue-50); color: var(--blue-700); border: 1px solid var(--blue-100); padding: 6px 12px; font-size: 13px; font-weight: 600; }
+        .btn-qr:hover { background: var(--blue-100); }
+
+        /* ---------- Dialogs ---------- */
+        .overlay { display: none; position: fixed; z-index: 1000; inset: 0; background: rgba(15,23,42,.5); align-items: center; justify-content: center; padding: 16px; }
+        .dialog { background: #fff; border-radius: 14px; width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; box-shadow: 0 20px 50px rgba(15,23,42,.3); }
+        .dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+        .dialog-head h3 { margin: 0; font-size: 18px; color: var(--blue-900); }
+        .dialog-close { background: none; font-size: 26px; line-height: 1; color: var(--muted); width: 32px; height: 32px; }
+        .dialog-close:hover { background: #f1f5f9; color: var(--text); }
+        .dialog-body { padding: 20px 22px 8px; }
+        .dialog-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px 20px; }
+        .input-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 16px; }
+        .input-group.full { grid-column: 1 / -1; }
+        .input-group label { display: block; font-size: 13px; color: #475569; margin-bottom: 5px; font-weight: 500; }
+        .input-group input { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; background: #fff; }
+        .input-group input:focus { border-color: var(--blue-500); outline: none; box-shadow: 0 0 0 3px var(--blue-100); }
+        .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+        #qr-modal.overlay .modal-card { background: #fff; padding: 24px 22px 22px; border-radius: 14px; text-align: center; position: relative; width: 320px; box-shadow: 0 20px 50px rgba(15,23,42,.3); }
+        .modal-close { position: absolute; top: 8px; right: 10px; width: 32px; height: 32px; font-size: 24px; line-height: 1; color: var(--muted); background: none; }
+        .modal-close:hover { background: #f1f5f9; }
+        .modal-card h3 { margin: 4px 24px 14px; font-size: 21px; color: var(--blue-900); word-break: break-word; }
         #qr-box { display: flex; justify-content: center; margin-bottom: 10px; }
-        #qr-label { font-size: 13px; color: #444; margin-bottom: 12px; word-break: break-word; }
-        .print-btn { background: #555; padding: 7px 16px; font-size: 13px; }
+        #qr-box svg, #qr-box img { width: 240px; height: 240px; display: block; }
+        #qr-label { font-size: 14px; color: var(--muted); margin-bottom: 10px; word-break: break-word; }
+        #qr-link { display: block; margin-bottom: 14px; font-size: 13px; color: var(--blue-600); }
+        .print-btn { background: var(--blue-600); color: #fff; padding: 9px 22px; font-size: 14.5px; font-weight: 600; }
+        .print-btn:hover { background: var(--blue-700); }
 
         /* ---------- Toast ---------- */
-        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); background: #333; color: white; padding: 10px 18px; border-radius: 6px; opacity: 0; transition: .25s; pointer-events: none; z-index: 2000; max-width: 90%; font-size: 14px; }
+        #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1e293b; color: #fff; padding: 11px 20px; border-radius: 8px; opacity: 0; transition: .25s; pointer-events: none; z-index: 2000; max-width: 90%; font-size: 14.5px; }
         #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-        #toast.error { background: #d9534f; }
-        #toast.success { background: #2e7d32; }
+        #toast.error { background: var(--danger); }
+        #toast.success { background: var(--ok); }
+        @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+
+        /* ---------- Phones ---------- */
+        @media (max-width: 950px) {
+            .topbar-inner, .content { padding-left: 14px; padding-right: 14px; }
+            .page-head { flex-direction: column; align-items: stretch; }
+            .page-head .primary-btn { width: 100%; }
+            .panel { border: none; background: none; overflow: visible; }
+            .panel-bar { padding: 0 0 12px; border: none; }
+            #search { width: 100%; }
+            .table-wrap { overflow: visible; }
+            table, thead, tbody, th, td, tr { display: block; }
+            thead { display: none; }
+            tbody tr { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+            td { position: relative; padding: 10px 14px 10px 46%; text-align: right; border-bottom: 1px solid var(--line); }
+            tbody tr td:last-child { border-bottom: none; }
+            td:first-child { background: var(--blue-50); text-align: left; padding-left: 14px; }
+            td:first-child::before { content: none; }
+            td::before { content: attr(data-label); position: absolute; left: 14px; width: 40%; white-space: nowrap; text-align: left; color: var(--muted); font-size: 13px; font-weight: 400; }
+            td.empty { padding: 28px 14px; text-align: center; background: #fff; }
+            td.empty::before { content: none; }
+            .input-grid { grid-template-columns: 1fr; }
+        }
 
         /* ---------- Print: only the QR label ---------- */
         @media print {
+            @page { margin: 15mm; }
             body > *:not(#qr-modal) { display: none !important; }
-            #qr-modal { position: static; background: none; display: block !important; }
-            .modal-card { box-shadow: none; width: auto; }
-            .modal-close, .print-btn { display: none; }
+            #qr-modal { position: static; background: none; display: block !important; padding: 0; }
+            #qr-modal.overlay .modal-card { box-shadow: none; width: 100%; padding: 0; }
+            .modal-close, .print-btn, #qr-link { display: none !important; }
+            .modal-card h3 { font-size: 34pt; color: #000; margin: 0 0 10mm; }
+            #qr-box { margin-bottom: 10mm; }
+            #qr-box svg, #qr-box img { width: 10cm; height: 10cm; }
+            #qr-label { font-size: 22pt; color: #000; }
         }
     </style>
 </head>
 <body>
 
+<!-- Drum icon (line drawing): drawn in code -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+        <symbol id="drum" viewBox="0 0 24 24">
+            <path d="M6 6v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6"/>
+            <ellipse cx="12" cy="6" rx="6" ry="2"/>
+            <path d="M6 13h12"/>
+        </symbol>
+    </defs>
+</svg>
+
 <!-- Login -->
 <div id="login-screen">
     <div class="login-card">
+        <div class="login-logo"><svg viewBox="0 0 24 24" role="img" aria-label="Bitumen drum"><use href="#drum"/></svg></div>
         <h2>Bitumen Inventory</h2>
-        <p>Please login to view data.</p>
+        <p>Log in to manage purchase records.</p>
         <input type="email" id="login-email" placeholder="Email" autocomplete="username">
         <input type="password" id="login-password" placeholder="Password" autocomplete="current-password">
-        <button id="login-btn">Login</button>
+        <button id="login-btn">Log in</button>
     </div>
 </div>
 
 <!-- Dashboard -->
 <div id="admin-section" style="display:none;">
-    <div class="box header-container">
-        <h2>System Dashboard</h2>
-        <button class="logout-btn" id="logout-btn">Logout</button>
-    </div>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <span class="brand-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#drum"/></svg></span>
+                <span class="brand-name">Bitumen Inventory</span>
+            </div>
+            <button class="logout-btn" id="logout-btn">Log out</button>
+        </div>
+    </header>
 
-    <div class="box">
-        <h2>1. Register New Bitumen Purchase</h2>
-        <div class="input-grid">
-            <div class="input-group">
-                <label for="new-supplier">Supplier</label>
-                <input type="text" id="new-supplier">
+    <main class="content">
+        <div class="page-head">
+            <div>
+                <h1>Purchase records</h1>
+                <p>All bitumen purchases and their drum QR codes.</p>
             </div>
-            <div class="input-group">
-                <label for="new-quantity-mt">Quantity (MT)</label>
-                <input type="number" id="new-quantity-mt" step="0.01" min="0">
+            <button class="primary-btn" id="open-form">+ New purchase</button>
+        </div>
+
+        <div class="stats">
+            <div class="stat"><span class="stat-label">Purchases</span><span class="stat-value" id="stat-count">0</span></div>
+            <div class="stat"><span class="stat-label">Total received</span><span class="stat-value" id="stat-mt">0.00 MT</span></div>
+            <div class="stat"><span class="stat-label">Total cost</span><span class="stat-value" id="stat-cost">RM 0.00</span></div>
+        </div>
+
+        <section class="panel">
+            <div class="panel-bar">
+                <input type="search" id="search" placeholder="Search supplier...">
             </div>
-            <div class="input-group">
-                <label for="new-price">Total Cost (RM)</label>
-                <input type="number" id="new-price" step="0.01" min="0">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Supplier</th>
+                            <th class="num">Containers</th>
+                            <th class="num">Qty (Drums)</th>
+                            <th class="num">Qty (MT)</th>
+                            <th class="num">Total cost (RM)</th>
+                            <th class="num">Cost/MT (RM)</th>
+                            <th>Payment date</th>
+                            <th>Port arrival</th>
+                            <th style="text-align:center;">QR code</th>
+                        </tr>
+                    </thead>
+                    <tbody id="drum-list"></tbody>
+                </table>
             </div>
-            <div class="input-group">
-                <label for="new-cost-per-mt">Cost/MT (RM)</label>
-                <input type="number" id="new-cost-per-mt" step="0.01" min="0">
-                <div class="hint">Auto-filled from cost ÷ quantity; you can still edit it.</div>
-            </div>
-            <div class="input-group">
-                <label for="new-date">Arrival Date</label>
-                <input type="date" id="new-date">
-            </div>
-            <div class="input-group">
-                <label for="new-payment-date">Payment Date (optional)</label>
-                <input type="date" id="new-payment-date">
+        </section>
+    </main>
+</div>
+
+<!-- New purchase dialog -->
+<div id="form-modal" class="overlay">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="form-title">
+        <div class="dialog-head">
+            <h3 id="form-title">New purchase</h3>
+            <button class="dialog-close" id="form-close" aria-label="Close">&times;</button>
+        </div>
+        <div class="dialog-body">
+            <div class="input-grid">
+                <div class="input-group full">
+                    <label for="new-supplier">Supplier</label>
+                    <input type="text" id="new-supplier">
+                </div>
+                <div class="input-group">
+                    <label for="new-quantity-container">Containers</label>
+                    <input type="number" id="new-quantity-container" step="1" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="new-quantity-drums">Quantity (Drums)</label>
+                    <input type="number" id="new-quantity-drums" step="1" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="new-quantity-mt">Quantity (MT)</label>
+                    <input type="number" id="new-quantity-mt" step="0.01" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="new-price">Total cost (RM)</label>
+                    <input type="number" id="new-price" step="0.01" min="0">
+                </div>
+                <div class="input-group">
+                    <label for="new-cost-per-mt">Cost/MT (RM)</label>
+                    <input type="number" id="new-cost-per-mt" step="0.01" min="0">
+                    <div class="hint">Filled in from cost ÷ MT. You can change it.</div>
+                </div>
+                <div class="input-group">
+                    <label for="new-date">Port arrival date</label>
+                    <input type="date" id="new-date">
+                </div>
+                <div class="input-group">
+                    <label for="new-payment-date">Payment date (optional)</label>
+                    <input type="date" id="new-payment-date">
+                </div>
             </div>
         </div>
-        <button class="action-btn" id="add-btn">Add to Database</button>
-    </div>
-
-    <div class="box">
-        <div class="list-header">
-            <h2>2. Real-time Inventory &amp; Deductions</h2>
-            <input type="search" id="search" placeholder="Search supplier...">
+        <div class="dialog-foot">
+            <button class="ghost-btn" id="form-cancel">Cancel</button>
+            <button class="primary-btn" id="add-btn">Save purchase</button>
         </div>
-        <div class="summary" id="summary"></div>
-        <table>
-            <thead>
-                <tr>
-                    <th>Supplier</th>
-                    <th>Qty (MT)</th>
-                    <th>Total Cost (RM)</th>
-                    <th>Cost/MT (RM)</th>
-                    <th>Payment Date</th>
-                    <th>Arrival Date</th>
-                    <th>Remaining (MT)</th>
-                    <th style="text-align:center;">QR Code</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-            <tbody id="drum-list"></tbody>
-        </table>
     </div>
 </div>
 
 <!-- QR modal -->
-<div id="qr-modal">
+<div id="qr-modal" class="overlay">
     <div class="modal-card">
         <button class="modal-close" id="qr-close" aria-label="Close">&times;</button>
-        <h3>QR Code</h3>
+        <h3 id="qr-title">QR Code</h3>
         <div id="qr-box"></div>
         <div id="qr-label"></div>
-        <button class="print-btn" id="qr-print">Print</button>
+        <a id="qr-link" href="#" target="_blank" rel="noopener">Open link</a>
+        <button class="print-btn" id="qr-print">Print label</button>
     </div>
 </div>
 
@@ -184,7 +294,15 @@
     const SUPABASE_KEY = 'sb_publishable_98O37WT0nSZVw2I9128JOg___CX38Dn';
     const TABLE = 'bitumen_drums';
     const LOGOUT_ON_LOAD = true;   // true = must login again every time the page is opened
-    const SCAN_PAGE = 'scan.html'; // QR code points to this page (same folder as index.html)
+    // Where the QR code sends the phone:
+    //  - Opened from a website (GitHub Pages, Netlify, ...): the scan.html in the SAME folder as this page,
+    //    so testing on GitHub opens the GitHub scan page, and after you move to Netlify it follows automatically.
+    //  - Opened from your own computer (file:// or localhost): a phone cannot reach your computer,
+    //    so the QR uses the online address below, and "Open link" opens the local scan.html for testing.
+    const ONLINE_SCAN_PAGE = 'https://nbt-bitumen-qr.netlify.app/scan.html';
+    const IS_LOCAL = location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+    const SCAN_PAGE = IS_LOCAL ? ONLINE_SCAN_PAGE : new URL('scan.html', location.href).href;
+    const LOCAL_SCAN_PAGE = 'scan.html';
 
     const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     const $ = id => document.getElementById(id);
@@ -235,7 +353,7 @@
         btn.textContent = 'Verifying...';
         btn.disabled = true;
         const { error } = await client.auth.signInWithPassword({ email, password });
-        btn.textContent = 'Login';
+        btn.textContent = 'Log in';
         btn.disabled = false;
 
         if (error) return toast('Login failed: ' + error.message, 'error');
@@ -248,25 +366,40 @@
         showLogin();
     }
 
+    // ================= New purchase dialog =================
+    function openForm() {
+        $('form-modal').style.display = 'flex';
+        $('new-supplier').focus();
+    }
+    function closeForm() {
+        $('form-modal').style.display = 'none';
+    }
+
     // ================= Add new purchase =================
     async function addDrum() {
         const supplier = $('new-supplier').value.trim();
+        const quantityContainer = parseInt($('new-quantity-container').value, 10);
+        const drumsRaw = $('new-quantity-drums').value;
+        const quantityDrums = drumsRaw === '' ? null : parseInt(drumsRaw, 10);
         const quantityMt = parseFloat($('new-quantity-mt').value);
         const totalCost = parseFloat($('new-price').value);
         const costPerMt = parseFloat($('new-cost-per-mt').value);
         const arrivalDate = $('new-date').value;
         const paymentDate = $('new-payment-date').value;
 
-        if (!supplier || !arrivalDate || isNaN(quantityMt) || isNaN(totalCost) || isNaN(costPerMt)) {
+        if (!supplier || !arrivalDate || isNaN(quantityContainer) || isNaN(quantityMt) || isNaN(totalCost) || isNaN(costPerMt)) {
             return toast('Please fill in all required fields!', 'error');
         }
-        if (quantityMt <= 0) return toast('Quantity must be greater than 0.', 'error');
+        if (quantityContainer <= 0) return toast('Container quantity must be greater than 0.', 'error');
+        if (quantityMt <= 0) return toast('Quantity (MT) must be greater than 0.', 'error');
         if (totalCost < 0 || costPerMt < 0) return toast('Cost cannot be negative.', 'error');
 
         const btn = $('add-btn');
         btn.disabled = true;
         const { error } = await client.from(TABLE).insert([{
             supplier,
+            quantity_container: quantityContainer,
+            quantity_drums: quantityDrums,
             quantity_mt: quantityMt,
             remaining_stock: quantityMt,
             total_cost: totalCost,
@@ -278,10 +411,11 @@
 
         if (error) return toast('Failed to add: ' + error.message, 'error');
 
-        toast(`Added! Initial stock: ${num(quantityMt)} MT`, 'success');
-        ['new-supplier', 'new-quantity-mt', 'new-price', 'new-cost-per-mt', 'new-date', 'new-payment-date']
+        toast(`Added! ${quantityContainer} container(s), ${num(quantityMt)} MT`, 'success');
+        ['new-supplier', 'new-quantity-container', 'new-quantity-drums', 'new-quantity-mt', 'new-price', 'new-cost-per-mt', 'new-date', 'new-payment-date']
             .forEach(id => $(id).value = '');
         costManuallyEdited = false;
+        closeForm();
         fetchAllDrums();
     }
 
@@ -312,31 +446,29 @@
         const rows = drums.filter(d => (d.supplier || '').toLowerCase().includes(keyword));
         const tbody = $('drum-list');
 
-        const totalRemaining = rows.reduce((sum, d) => sum + Number(d.remaining_stock || 0), 0);
-        $('summary').innerHTML = `${rows.length} record(s) · Total remaining: <b>${num(totalRemaining)} MT</b>`;
+        $('stat-count').textContent = drums.length;
+        $('stat-mt').textContent = num(drums.reduce((a, d) => a + (Number(d.quantity_mt) || 0), 0)) + ' MT';
+        $('stat-cost').textContent = 'RM ' + num(drums.reduce((a, d) => a + (Number(d.total_cost) || 0), 0));
 
         if (rows.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="empty">No records found.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="empty">No purchases yet. Select New purchase to add the first one.</td></tr>';
             return;
         }
 
         tbody.innerHTML = rows.map(d => `
             <tr>
                 <td data-label="Supplier">${esc(d.supplier)}</td>
-                <td data-label="Qty (MT)">${num(d.quantity_mt)}</td>
-                <td data-label="Total Cost (RM)">${d.total_cost != null ? 'RM ' + num(d.total_cost) : '-'}</td>
-                <td data-label="Cost/MT (RM)" class="cost-mt">${d.cost_per_mt != null ? 'RM ' + num(d.cost_per_mt) : '-'}</td>
-                <td data-label="Payment Date">
+                <td class="num" data-label="Containers">${d.quantity_container != null ? esc(d.quantity_container) : '-'}</td>
+                <td class="num" data-label="Qty (Drums)">${d.quantity_drums != null ? esc(d.quantity_drums) : '-'}</td>
+                <td class="num" data-label="Qty (MT)">${num(d.quantity_mt)}</td>
+                <td class="num" data-label="Total cost (RM)">${d.total_cost != null ? 'RM ' + num(d.total_cost) : '-'}</td>
+                <td class="num" data-label="Cost/MT (RM)">${d.cost_per_mt != null ? 'RM ' + num(d.cost_per_mt) : '-'}</td>
+                <td data-label="Payment date">
                     <input type="date" class="date-edit-input" data-action="payment" data-id="${esc(d.id)}" value="${esc(d.payment_date || '')}">
                 </td>
-                <td data-label="Arrival Date">${esc(d.arrival_date)}</td>
-                <td data-label="Remaining (MT)" class="remaining">${num(d.remaining_stock)}</td>
-                <td data-label="QR Code" style="text-align:center;">
-                    <button class="btn-qr" data-action="qr" data-id="${esc(d.id)}">View Code</button>
-                </td>
-                <td data-label="Action">
-                    <input type="number" class="deduct-input" id="deduct-${esc(d.id)}" placeholder="Deduct MT" step="0.01" min="0">
-                    <button class="btn-deduct" data-action="deduct" data-id="${esc(d.id)}">Deduct</button>
+                <td data-label="Port arrival">${esc(d.arrival_date)}</td>
+                <td data-label="QR code" style="text-align:center;">
+                    <button class="btn-qr" data-action="qr" data-id="${esc(d.id)}">View code</button>
                 </td>
             </tr>
         `).join('');
@@ -352,51 +484,6 @@
         toast('Payment date updated.', 'success');
     }
 
-    // ================= Deduct stock =================
-    async function deductStock(id) {
-        const input = $(`deduct-${id}`);
-        const used = parseFloat(input.value);
-        if (isNaN(used) || used <= 0) return toast('Please enter a valid amount to deduct.', 'error');
-
-        // Always read the CURRENT stock from the database (not the old value on screen),
-        // so two admins working at the same time won't overwrite each other.
-        const { data: row, error: readErr } = await client.from(TABLE)
-            .select('supplier, remaining_stock').eq('id', id).single();
-        if (readErr || !row) {
-            fetchAllDrums();
-            return toast('Record not found. List refreshed.', 'error');
-        }
-
-        const current = Number(row.remaining_stock);
-        const newStock = round2(current - used);
-        if (newStock < 0) {
-            return toast(`Cannot deduct ${num(used)} MT — only ${num(current)} MT remaining.`, 'error');
-        }
-
-        if (newStock === 0) {
-            if (!confirm(`This will use up all remaining stock of "${row.supplier}" and DELETE the record. Continue?`)) return;
-            // Only delete if the stock is still what we just read
-            const { data, error } = await client.from(TABLE)
-                .delete().eq('id', id).eq('remaining_stock', current).select();
-            if (error) return toast('Delete failed: ' + error.message, 'error');
-            if (!data || data.length === 0) {
-                fetchAllDrums();
-                return toast('Stock was changed by someone else. List refreshed, please try again.', 'error');
-            }
-            toast('Stock fully used! Record removed.', 'success');
-        } else {
-            const { data, error } = await client.from(TABLE)
-                .update({ remaining_stock: newStock }).eq('id', id).eq('remaining_stock', current).select();
-            if (error) return toast('Update failed: ' + error.message, 'error');
-            if (!data || data.length === 0) {
-                fetchAllDrums();
-                return toast('Stock was changed by someone else. List refreshed, please try again.', 'error');
-            }
-            toast(`Deducted ${num(used)} MT. Remaining: ${num(newStock)} MT`, 'success');
-        }
-        fetchAllDrums();
-    }
-
     // ================= QR code =================
     function viewQRCode(id) {
         // Builds e.g. https://yoursite.github.io/Bitumendrum/scan.html?id=XXXX
@@ -406,9 +493,39 @@
 
         const drum = drums.find(d => String(d.id) === String(id));
         $('qr-box').innerHTML = '';
-        new QRCode($('qr-box'), { text: url.href, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
-        $('qr-label').textContent = drum ? `${drum.supplier} · Arrival ${drum.arrival_date}` : 'Scan to view details';
+        // Main: online QR generator (same one the original page used). Fallback: draw it locally.
+        const img = new Image();
+        img.alt = 'QR Code';
+        img.onerror = () => { $('qr-box').innerHTML = makeQRSvg(url.href); };
+        img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=20&ecc=M&data=' + encodeURIComponent(url.href);
+        $('qr-box').appendChild(img);
+        $('qr-title').textContent = drum ? drum.supplier : 'QR Code';
+        $('qr-label').textContent = drum ? `Port arrival: ${drum.arrival_date}` : 'Scan to see details';
+        const linkUrl = new URL(IS_LOCAL ? LOCAL_SCAN_PAGE : SCAN_PAGE, location.href);
+        linkUrl.search = '';
+        linkUrl.searchParams.set('id', id);
+        $('qr-link').href = linkUrl.href;
+        $('qr-link').textContent = IS_LOCAL ? 'Open link (local test)' : 'Open link';
         $('qr-modal').style.display = 'flex';
+    }
+
+    // Draw the QR code as a vector SVG: always sharp, any size, with a 4-module white border
+    // (the white border, called the "quiet zone", is required for phones to detect the code)
+    function makeQRSvg(text) {
+        const qr = qrcode(0, 'M');   // 0 = pick the smallest size that fits the text
+        qr.addData(text);
+        qr.make();
+        const n = qr.getModuleCount();
+        const margin = 4;
+        let path = '';
+        for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+                if (qr.isDark(r, c)) path += `M${c + margin},${r + margin}h1v1h-1z`;
+            }
+        }
+        const size = n + margin * 2;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">` +
+               `<rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
     }
 
     function closeQRCode() {
@@ -422,6 +539,11 @@
         $('login-email').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-password').focus(); });
         $('logout-btn').addEventListener('click', logoutUser);
         $('add-btn').addEventListener('click', addDrum);
+        $('open-form').addEventListener('click', openForm);
+        $('form-close').addEventListener('click', closeForm);
+        $('form-cancel').addEventListener('click', closeForm);
+        $('form-modal').addEventListener('click', e => { if (e.target === $('form-modal')) closeForm(); });
+        $('form-modal').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') addDrum(); });
         $('search').addEventListener('input', renderList);
 
         $('new-quantity-mt').addEventListener('input', autoCalcCost);
@@ -436,7 +558,6 @@
             const el = e.target.closest('[data-action]');
             if (!el) return;
             if (el.dataset.action === 'qr') viewQRCode(el.dataset.id);
-            if (el.dataset.action === 'deduct') deductStock(el.dataset.id);
         });
         tbody.addEventListener('change', e => {
             const el = e.target.closest('[data-action="payment"]');
@@ -447,7 +568,7 @@
         $('qr-close').addEventListener('click', closeQRCode);
         $('qr-print').addEventListener('click', () => window.print());
         $('qr-modal').addEventListener('click', e => { if (e.target === $('qr-modal')) closeQRCode(); });
-        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQRCode(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeQRCode(); closeForm(); } });
 
         // Start
         if (LOGOUT_ON_LOAD) await client.auth.signOut();
