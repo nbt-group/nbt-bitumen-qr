@@ -5,98 +5,147 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bitumen Inventory Admin</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 0; margin: 0; background: #eef2f5; color: #333; }
-        
-        #global-login-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
-        .login-card { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; width: 320px; }
-        .login-card h2 { margin-top: 0; color: #0056b3; margin-bottom: 10px; }
-        .login-card p { color: #6c757d; font-size: 14px; margin-bottom: 25px; }
-        .login-card input { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
-        .login-card button { width: 100%; padding: 10px; background-color: #0056b3; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 15px; }
-        .login-card button:hover { background-color: #004494; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: #eef2f5; color: #333; }
+        button { font-family: inherit; cursor: pointer; border: none; border-radius: 4px; color: white; }
+        button:disabled { opacity: .6; cursor: not-allowed; }
 
+        /* ---------- Login ---------- */
+        #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .login-card { background: white; padding: 40px 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,.1); text-align: center; width: 100%; max-width: 340px; }
+        .login-card h2 { margin: 0 0 8px; color: #0056b3; }
+        .login-card p { color: #6c757d; font-size: 14px; margin: 0 0 24px; }
+        .login-card input { width: 100%; padding: 10px; margin-bottom: 14px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        .login-card button { width: 100%; padding: 10px; background: #0056b3; font-weight: bold; font-size: 15px; }
+        .login-card button:hover:not(:disabled) { background: #004494; }
+
+        /* ---------- Dashboard ---------- */
         #admin-section { padding: 20px; max-width: 1200px; margin: auto; }
-        .box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .box { background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
+        .box h2 { margin: 0 0 15px; color: #1976d2; font-size: 18px; }
         .header-container { display: flex; justify-content: space-between; align-items: center; }
-        .logout-btn { padding: 8px 15px; background: #d9534f; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        .header-container h2 { margin: 0; color: #333; }
+        .logout-btn { padding: 8px 15px; background: #d9534f; }
         .logout-btn:hover { background: #c9302c; }
-        
-        .box h2 { margin-top: 0; color: #1976d2; font-size: 18px; }
-        
+
         .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin-bottom: 15px; }
         .input-group label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; font-weight: bold; }
-        .input-group input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; }
-        
-        .action-btn { padding: 8px 15px; background: #1976d2; color: white; border: none; cursor: pointer; border-radius: 4px; width: 100%; font-size: 15px; }
-        .action-btn:hover { background: #115293; }
-        
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9em; }
+        .input-group input { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; }
+        .input-group input:focus, .date-edit-input:focus { border-color: #1976d2; outline: none; }
+        .hint { font-size: 11px; color: #999; margin-top: 3px; }
+        .action-btn { padding: 10px 15px; background: #1976d2; width: 100%; font-size: 15px; }
+        .action-btn:hover:not(:disabled) { background: #115293; }
+
+        .list-header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .list-header h2 { margin: 0; }
+        .summary { font-size: 14px; color: #555; }
+        .summary b { color: #d9534f; }
+        #search { padding: 8px; border: 1px solid #ccc; border-radius: 4px; min-width: 200px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: .9em; }
         th, td { padding: 10px; border: 1px solid #ddd; text-align: left; vertical-align: middle; }
         th { background: #f4f4f4; }
-        
-        .date-edit-input { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; width: 125px; cursor: pointer; }
-        .date-edit-input:focus { border-color: #1976d2; outline: none; }
+        .remaining { color: #d9534f; font-weight: bold; font-size: 16px; }
+        .cost-mt { color: #2ca02c; font-weight: bold; }
+        .empty { text-align: center; color: #888; padding: 25px; }
+        .date-edit-input { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; width: 135px; }
+        .deduct-input { width: 95px; padding: 6px; margin-right: 5px; border: 1px solid #ccc; border-radius: 4px; }
+        .btn-qr { background: #1976d2; padding: 6px 10px; font-size: 12px; }
+        .btn-deduct { background: #ff9800; padding: 6px 12px; font-weight: bold; }
 
         @media (max-width: 950px) {
             table, thead, tbody, th, td, tr { display: block; }
             th { display: none; }
             td { position: relative; padding-left: 45%; text-align: right; }
             td::before { content: attr(data-label); position: absolute; left: 10px; width: 40%; padding-right: 10px; white-space: nowrap; text-align: left; font-weight: bold; }
+            td.empty { padding-left: 10px; text-align: center; }
+            td.empty::before { content: none; }
+        }
+
+        /* ---------- QR modal ---------- */
+        #qr-modal { display: none; position: fixed; z-index: 1000; inset: 0; background: rgba(0,0,0,.5); align-items: center; justify-content: center; }
+        .modal-card { background: white; padding: 20px; border-radius: 8px; text-align: center; position: relative; width: 280px; }
+        .modal-close { position: absolute; top: 6px; right: 12px; cursor: pointer; font-size: 24px; font-weight: bold; color: #333; background: none; }
+        .modal-card h3 { margin: 0 0 12px; color: #1976d2; }
+        #qr-box { display: flex; justify-content: center; margin-bottom: 10px; }
+        #qr-label { font-size: 13px; color: #444; margin-bottom: 12px; word-break: break-word; }
+        .print-btn { background: #555; padding: 7px 16px; font-size: 13px; }
+
+        /* ---------- Toast ---------- */
+        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); background: #333; color: white; padding: 10px 18px; border-radius: 6px; opacity: 0; transition: .25s; pointer-events: none; z-index: 2000; max-width: 90%; font-size: 14px; }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #toast.error { background: #d9534f; }
+        #toast.success { background: #2e7d32; }
+
+        /* ---------- Print: only the QR label ---------- */
+        @media print {
+            body > *:not(#qr-modal) { display: none !important; }
+            #qr-modal { position: static; background: none; display: block !important; }
+            .modal-card { box-shadow: none; width: auto; }
+            .modal-close, .print-btn { display: none; }
         }
     </style>
 </head>
 <body>
 
-<div id="global-login-screen">
+<!-- Login -->
+<div id="login-screen">
     <div class="login-card">
         <h2>Bitumen Inventory</h2>
         <p>Please login to view data.</p>
-        <input type="email" id="login-email" placeholder="gmail">
-        <input type="password" id="login-password" placeholder="Password">
-        <button onclick="loginUser()" id="login-btn">Login</button>
+        <input type="email" id="login-email" placeholder="Email" autocomplete="username">
+        <input type="password" id="login-password" placeholder="Password" autocomplete="current-password">
+        <button id="login-btn">Login</button>
     </div>
 </div>
 
-<div id="admin-section" style="display: none;">
+<!-- Dashboard -->
+<div id="admin-section" style="display:none;">
     <div class="box header-container">
-        <h2 style="margin: 0; color: #333;">System Dashboard</h2>
-        <button class="logout-btn" onclick="logoutUser()">Logout</button>
+        <h2>System Dashboard</h2>
+        <button class="logout-btn" id="logout-btn">Logout</button>
     </div>
 
     <div class="box">
         <h2>1. Register New Bitumen Purchase</h2>
         <div class="input-grid">
             <div class="input-group">
-                <label>Supplier</label>
+                <label for="new-supplier">Supplier</label>
                 <input type="text" id="new-supplier">
             </div>
             <div class="input-group">
-                <label>Quantity (MT)</label>
-                <input type="number" id="new-quantity-mt" step="0.01">
+                <label for="new-quantity-mt">Quantity (MT)</label>
+                <input type="number" id="new-quantity-mt" step="0.01" min="0">
             </div>
             <div class="input-group">
-                <label>Total Cost (RM)</label>
-                <input type="number" id="new-price" step="0.01">
+                <label for="new-price">Total Cost (RM)</label>
+                <input type="number" id="new-price" step="0.01" min="0">
             </div>
             <div class="input-group">
-                <label>Cost/MT (RM)</label>
-                <input type="number" id="new-cost-per-mt" step="0.01">
+                <label for="new-cost-per-mt">Cost/MT (RM)</label>
+                <input type="number" id="new-cost-per-mt" step="0.01" min="0">
+                <div class="hint">Auto-filled from cost ÷ quantity; you can still edit it.</div>
             </div>
             <div class="input-group">
-                <label>Arrival Date</label>
+                <label for="new-date">Arrival Date</label>
                 <input type="date" id="new-date">
             </div>
             <div class="input-group">
-                <label>Payment Date</label>
+                <label for="new-payment-date">Payment Date (optional)</label>
                 <input type="date" id="new-payment-date">
             </div>
         </div>
-        <button class="action-btn" onclick="addDrum()">Add to Database</button>
+        <button class="action-btn" id="add-btn">Add to Database</button>
     </div>
 
     <div class="box">
-        <h2>2. Real-time Inventory & Deductions</h2>
+        <div class="list-header">
+            <h2>2. Real-time Inventory &amp; Deductions</h2>
+            <input type="search" id="search" placeholder="Search supplier...">
+        </div>
+        <div class="summary" id="summary"></div>
         <table>
             <thead>
                 <tr>
@@ -107,214 +156,304 @@
                     <th>Payment Date</th>
                     <th>Arrival Date</th>
                     <th>Remaining (MT)</th>
-                    <th style="text-align: center;">QR Code</th>
+                    <th style="text-align:center;">QR Code</th>
                     <th>Action</th>
                 </tr>
             </thead>
-            <tbody id="drum-list">
-                <!-- List loads here -->
-            </tbody>
+            <tbody id="drum-list"></tbody>
         </table>
     </div>
 </div>
-    <!-- QR Code 弹窗 -->
-<div id="qr-modal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center;">
-    <div style="background: white; padding: 20px; border-radius: 8px; text-align: center; position: relative; width: 250px;">
-        <span onclick="closeQRCode()" style="position: absolute; top: 10px; right: 15px; cursor: pointer; font-size: 20px; font-weight: bold; color: #333;">&times;</span>
-        <h3 style="margin-top: 0; color: #1976d2;">QR Code</h3>
-        <img id="qr-image" src="" alt="QR Code" style="width: 150px; height: 150px; margin-bottom: 10px;">
-        <div id="qr-id-text" style="font-size: 11px; color: #666; word-break: break-all;"></div>
+
+<!-- QR modal -->
+<div id="qr-modal">
+    <div class="modal-card">
+        <button class="modal-close" id="qr-close" aria-label="Close">&times;</button>
+        <h3>QR Code</h3>
+        <div id="qr-box"></div>
+        <div id="qr-label"></div>
+        <button class="print-btn" id="qr-print">Print</button>
     </div>
 </div>
 
+<div id="toast"></div>
+
 <script>
-    const supabaseUrl = 'https://yvtujoueyotncbvdlgyf.supabase.co'; 
-    const supabaseKey = 'sb_publishable_98O37WT0nSZVw2I9128JOg___CX38Dn'; 
-    const client = supabase.createClient(supabaseUrl, supabaseKey);
+    // ================= Config =================
+    const SUPABASE_URL = 'https://yvtujoueyotncbvdlgyf.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_98O37WT0nSZVw2I9128JOg___CX38Dn';
+    const TABLE = 'bitumen_drums';
+    const LOGOUT_ON_LOAD = true;   // true = must login again every time the page is opened
+    const SCAN_PAGE = 'scan.html'; // QR code points to this page (same folder as index.html)
 
-    window.onload = async function() {
-        await client.auth.signOut();
-        document.getElementById('global-login-screen').style.display = 'flex';
-        document.getElementById('admin-section').style.display = 'none';
-    };
+    const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const $ = id => document.getElementById(id);
 
-    function showDashboard() {
-        document.getElementById('global-login-screen').style.display = 'none';
-        document.getElementById('admin-section').style.display = 'block';
-        fetchAllDrums(); 
+    let drums = [];            // latest data from the database
+    let costManuallyEdited = false;
+
+    // ================= Helpers =================
+    // Escape text before putting it into innerHTML (prevents HTML/script injection)
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const num = n => (n === null || n === undefined || n === '') ? '-' :
+        Number(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const round2 = n => Math.round(n * 100) / 100;
+
+    let toastTimer;
+    function toast(msg, type = '') {
+        const t = $('toast');
+        t.textContent = msg;
+        t.className = 'show ' + type;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.className = '', 3000);
     }
 
+    function showLogin() {
+        $('login-screen').style.display = 'flex';
+        $('admin-section').style.display = 'none';
+        $('drum-list').innerHTML = '';
+        drums = [];
+    }
+
+    function showDashboard() {
+        $('login-screen').style.display = 'none';
+        $('admin-section').style.display = 'block';
+        fetchAllDrums();
+    }
+
+    // ================= Auth =================
     async function loginUser() {
-        const email = document.getElementById('login-email').value;
-        const password = document.getElementById('login-password').value;
-        const loginBtn = document.getElementById('login-btn');
-        
-        if (!email || !password) {
-            alert("Please enter both email and password.");
-            return;
-        }
+        const email = $('login-email').value.trim();
+        const password = $('login-password').value;
+        const btn = $('login-btn');
 
-        loginBtn.textContent = "Verifying...";
-        loginBtn.disabled = true;
-        
-        const { data, error } = await client.auth.signInWithPassword({
-            email: email,
-            password: password,
-        });
+        if (!email || !password) return toast('Please enter both email and password.', 'error');
 
-        loginBtn.textContent = "Login";
-        loginBtn.disabled = false;
+        btn.textContent = 'Verifying...';
+        btn.disabled = true;
+        const { error } = await client.auth.signInWithPassword({ email, password });
+        btn.textContent = 'Login';
+        btn.disabled = false;
 
-        if (error) {
-            alert("Login Failed: " + error.message);
-        } else {
-            document.getElementById('login-password').value = '';
-            showDashboard();
-        }
+        if (error) return toast('Login failed: ' + error.message, 'error');
+        $('login-password').value = '';
+        showDashboard();
     }
 
     async function logoutUser() {
         await client.auth.signOut();
-        document.getElementById('admin-section').style.display = 'none';
-        document.getElementById('global-login-screen').style.display = 'flex';
-        document.getElementById('drum-list').innerHTML = ''; 
+        showLogin();
     }
 
+    // ================= Add new purchase =================
     async function addDrum() {
-        const supplier = document.getElementById('new-supplier').value;
-        const quantityMt = parseFloat(document.getElementById('new-quantity-mt').value);
-        const totalPrice = document.getElementById('new-price').value;
-        const costPerMt = document.getElementById('new-cost-per-mt').value; 
-        const arrivalDate = document.getElementById('new-date').value;
-        const paymentDate = document.getElementById('new-payment-date').value;
+        const supplier = $('new-supplier').value.trim();
+        const quantityMt = parseFloat($('new-quantity-mt').value);
+        const totalCost = parseFloat($('new-price').value);
+        const costPerMt = parseFloat($('new-cost-per-mt').value);
+        const arrivalDate = $('new-date').value;
+        const paymentDate = $('new-payment-date').value;
 
-        if(!supplier || !quantityMt || !totalPrice || !costPerMt || !arrivalDate) {
-            return alert("Please fill in all required fields!");
+        if (!supplier || !arrivalDate || isNaN(quantityMt) || isNaN(totalCost) || isNaN(costPerMt)) {
+            return toast('Please fill in all required fields!', 'error');
         }
+        if (quantityMt <= 0) return toast('Quantity must be greater than 0.', 'error');
+        if (totalCost < 0 || costPerMt < 0) return toast('Cost cannot be negative.', 'error');
 
-        const { data, error } = await client.from('bitumen_drums').insert([
-            { 
-                supplier: supplier, 
-                quantity_mt: quantityMt,
-                remaining_stock: quantityMt, 
-                total_cost: totalPrice,
-                cost_per_mt: costPerMt, 
-                arrival_date: arrivalDate, 
-                payment_date: paymentDate || null
-            }
-        ]);
+        const btn = $('add-btn');
+        btn.disabled = true;
+        const { error } = await client.from(TABLE).insert([{
+            supplier,
+            quantity_mt: quantityMt,
+            remaining_stock: quantityMt,
+            total_cost: totalCost,
+            cost_per_mt: costPerMt,
+            arrival_date: arrivalDate,
+            payment_date: paymentDate || null
+        }]);
+        btn.disabled = false;
 
-        if (error) alert("Failed to add: " + error.message);
-        else {
-            alert("Added successfully! Initial stock set to " + quantityMt + " MT.");
-            fetchAllDrums(); 
-            document.getElementById('new-supplier').value = '';
-            document.getElementById('new-quantity-mt').value = '';
-            document.getElementById('new-price').value = '';
-            document.getElementById('new-cost-per-mt').value = '';
-            document.getElementById('new-date').value = '';
-            document.getElementById('new-payment-date').value = '';
-        }
+        if (error) return toast('Failed to add: ' + error.message, 'error');
+
+        toast(`Added! Initial stock: ${num(quantityMt)} MT`, 'success');
+        ['new-supplier', 'new-quantity-mt', 'new-price', 'new-cost-per-mt', 'new-date', 'new-payment-date']
+            .forEach(id => $(id).value = '');
+        costManuallyEdited = false;
+        fetchAllDrums();
     }
 
+    // Auto-calculate Cost/MT = Total Cost / Quantity (unless user typed their own)
+    function autoCalcCost() {
+        if (costManuallyEdited) return;
+        const q = parseFloat($('new-quantity-mt').value);
+        const t = parseFloat($('new-price').value);
+        $('new-cost-per-mt').value = (q > 0 && !isNaN(t)) ? round2(t / q) : '';
+    }
+
+    // ================= Load & render list =================
     async function fetchAllDrums() {
-        const { data, error } = await client.from('bitumen_drums').select('*').order('supplier', { ascending: true });
-        
-        const tbody = document.getElementById('drum-list');
-        tbody.innerHTML = "";
+        const { data, error } = await client.from(TABLE).select('*')
+            .order('arrival_date', { ascending: true })
+            .order('supplier', { ascending: true });
 
         if (error) {
-            console.error("Fetch error:", error);
+            console.error('Fetch error:', error);
+            return toast('Failed to load data: ' + error.message, 'error');
+        }
+        drums = data || [];
+        renderList();
+    }
+
+    function renderList() {
+        const keyword = $('search').value.trim().toLowerCase();
+        const rows = drums.filter(d => (d.supplier || '').toLowerCase().includes(keyword));
+        const tbody = $('drum-list');
+
+        const totalRemaining = rows.reduce((sum, d) => sum + Number(d.remaining_stock || 0), 0);
+        $('summary').innerHTML = `${rows.length} record(s) · Total remaining: <b>${num(totalRemaining)} MT</b>`;
+
+        if (rows.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="empty">No records found.</td></tr>';
             return;
         }
 
-        if (data) {
-            data.forEach(drum => {
-                const tr = document.createElement('tr');
-                const mt = drum.quantity_mt || '-';
-                const cost = drum.total_cost ? `RM ${drum.total_cost}` : '-';
-                const costPerMt = drum.cost_per_mt ? `RM ${drum.cost_per_mt}` : '-';
-                
-                tr.innerHTML = `
-                    <td data-label="Supplier">${drum.supplier}</td>
-                    <td data-label="Qty (MT)">${mt}</td>
-                    <td data-label="Total Cost (RM)">${cost}</td>
-                    <td data-label="Cost/MT (RM)" style="color:#2ca02c; font-weight:bold;">${costPerMt}</td>
-                    <td data-label="Payment Date">
-                        <input type="date" class="date-edit-input" value="${drum.payment_date || ''}" onchange="updatePaymentDate('${drum.id}', this.value)">
-                    </td>
-                    <td data-label="Arrival Date">${drum.arrival_date}</td>
-                    <td data-label="Remaining (MT)" style="color:red; font-weight:bold; font-size: 16px;">${drum.remaining_stock}</td>
-                    
-                    <!-- 这里显示二维码图片 -->
-                   <td data-label="QR Code" style="text-align: center;">
-                        <button style="background:#1976d2; padding:6px 10px; border:none; color:white; border-radius:4px; cursor:pointer; font-size:12px;" onclick="viewQRCode('${drum.id}')">View Code</button>
-                    </td>
-                    
-                    <td data-label="Action">
-                        <input type="number" id="deduct-${drum.id}" placeholder="Deduct MT?" step="0.01" style="width:95px; padding:6px; margin-right:5px; border:1px solid #ccc; border-radius:4px;">
-                        <button style="background:#ff9800; padding:6px 12px; border:none; color:white; border-radius:4px; cursor:pointer; font-weight:bold;" onclick="deductStock('${drum.id}', ${drum.remaining_stock})">Deduct</button>
-                    </td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
+        tbody.innerHTML = rows.map(d => `
+            <tr>
+                <td data-label="Supplier">${esc(d.supplier)}</td>
+                <td data-label="Qty (MT)">${num(d.quantity_mt)}</td>
+                <td data-label="Total Cost (RM)">${d.total_cost != null ? 'RM ' + num(d.total_cost) : '-'}</td>
+                <td data-label="Cost/MT (RM)" class="cost-mt">${d.cost_per_mt != null ? 'RM ' + num(d.cost_per_mt) : '-'}</td>
+                <td data-label="Payment Date">
+                    <input type="date" class="date-edit-input" data-action="payment" data-id="${esc(d.id)}" value="${esc(d.payment_date || '')}">
+                </td>
+                <td data-label="Arrival Date">${esc(d.arrival_date)}</td>
+                <td data-label="Remaining (MT)" class="remaining">${num(d.remaining_stock)}</td>
+                <td data-label="QR Code" style="text-align:center;">
+                    <button class="btn-qr" data-action="qr" data-id="${esc(d.id)}">View Code</button>
+                </td>
+                <td data-label="Action">
+                    <input type="number" class="deduct-input" id="deduct-${esc(d.id)}" placeholder="Deduct MT" step="0.01" min="0">
+                    <button class="btn-deduct" data-action="deduct" data-id="${esc(d.id)}">Deduct</button>
+                </td>
+            </tr>
+        `).join('');
     }
 
+    // ================= Update payment date =================
     async function updatePaymentDate(id, newDate) {
-        const { error } = await client.from('bitumen_drums').update({ payment_date: newDate || null }).eq('id', id);
-        
-        if (error) {
-            alert("Failed to update payment date: " + error.message);
-        } else {
-            console.log("Payment date successfully updated in cloud.");
-        }
+        const { data, error } = await client.from(TABLE)
+            .update({ payment_date: newDate || null }).eq('id', id).select();
+
+        if (error) return toast('Failed to update payment date: ' + error.message, 'error');
+        if (!data || data.length === 0) return toast('Nothing was updated (no permission or record missing).', 'error');
+        toast('Payment date updated.', 'success');
     }
 
-    async function deductStock(id, currentStock) {
-        const usedAmount = parseFloat(document.getElementById(`deduct-${id}`).value);
-        if (!usedAmount || !usedAmount <= 0) return alert("Please enter a valid amount to deduct.");
+    // ================= Deduct stock =================
+    async function deductStock(id) {
+        const input = $(`deduct-${id}`);
+        const used = parseFloat(input.value);
+        if (isNaN(used) || used <= 0) return toast('Please enter a valid amount to deduct.', 'error');
 
-        const newStock = parseFloat((currentStock - usedAmount).toFixed(2));
-        if (newStock < 0) return alert("Deduction amount cannot exceed remaining stock!");
+        // Always read the CURRENT stock from the database (not the old value on screen),
+        // so two admins working at the same time won't overwrite each other.
+        const { data: row, error: readErr } = await client.from(TABLE)
+            .select('supplier, remaining_stock').eq('id', id).single();
+        if (readErr || !row) {
+            fetchAllDrums();
+            return toast('Record not found. List refreshed.', 'error');
+        }
+
+        const current = Number(row.remaining_stock);
+        const newStock = round2(current - used);
+        if (newStock < 0) {
+            return toast(`Cannot deduct ${num(used)} MT — only ${num(current)} MT remaining.`, 'error');
+        }
 
         if (newStock === 0) {
-            // 如果扣完正好等于 0，直接从数据库删除
-            const { error } = await client.from('bitumen_drums').delete().eq('id', id);
-            if (error) {
-                alert("Delete failed: " + error.message);
-            } else {
-                alert("Stock fully used! Item automatically removed.");
+            if (!confirm(`This will use up all remaining stock of "${row.supplier}" and DELETE the record. Continue?`)) return;
+            // Only delete if the stock is still what we just read
+            const { data, error } = await client.from(TABLE)
+                .delete().eq('id', id).eq('remaining_stock', current).select();
+            if (error) return toast('Delete failed: ' + error.message, 'error');
+            if (!data || data.length === 0) {
                 fetchAllDrums();
+                return toast('Stock was changed by someone else. List refreshed, please try again.', 'error');
             }
+            toast('Stock fully used! Record removed.', 'success');
         } else {
-            // 如果还没用完，正常更新剩余数量
-            const { error } = await client.from('bitumen_drums').update({ remaining_stock: newStock }).eq('id', id);
-            if (error) {
-                alert("Update failed: " + error.message);
-            } else {
-                alert("Deducted successfully!");
-                fetchAllDrums(); 
+            const { data, error } = await client.from(TABLE)
+                .update({ remaining_stock: newStock }).eq('id', id).eq('remaining_stock', current).select();
+            if (error) return toast('Update failed: ' + error.message, 'error');
+            if (!data || data.length === 0) {
+                fetchAllDrums();
+                return toast('Stock was changed by someone else. List refreshed, please try again.', 'error');
             }
+            toast(`Deducted ${num(used)} MT. Remaining: ${num(newStock)} MT`, 'success');
         }
+        fetchAllDrums();
     }
 
-       function viewQRCode(id) {
-        // 强制使用你真实的 GitHub Pages 网址前缀
-        const baseUrl = 'https://jackienbtbase-cloud.github.io/Bitumendrum';
-        const scanUrl = baseUrl + '/scan.html?id=' + id;
-        
-        const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(scanUrl)}`;
-        
-        document.getElementById('qr-image').src = qrCodeUrl;
-        document.getElementById('qr-id-text').innerText = "Scan to view details";
-        document.getElementById('qr-modal').style.display = 'flex';
+    // ================= QR code =================
+    function viewQRCode(id) {
+        // Builds e.g. https://yoursite.github.io/Bitumendrum/scan.html?id=XXXX
+        const url = new URL(SCAN_PAGE, location.href);
+        url.search = '';
+        url.searchParams.set('id', id);
+
+        const drum = drums.find(d => String(d.id) === String(id));
+        $('qr-box').innerHTML = '';
+        new QRCode($('qr-box'), { text: url.href, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
+        $('qr-label').textContent = drum ? `${drum.supplier} · Arrival ${drum.arrival_date}` : 'Scan to view details';
+        $('qr-modal').style.display = 'flex';
     }
-    
-        function closeQRCode() {
-            document.getElementById('qr-modal').style.display = 'none';
-        }
-     
+
+    function closeQRCode() {
+        $('qr-modal').style.display = 'none';
+    }
+
+    // ================= Events =================
+    document.addEventListener('DOMContentLoaded', async () => {
+        $('login-btn').addEventListener('click', loginUser);
+        $('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') loginUser(); });
+        $('login-email').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-password').focus(); });
+        $('logout-btn').addEventListener('click', logoutUser);
+        $('add-btn').addEventListener('click', addDrum);
+        $('search').addEventListener('input', renderList);
+
+        $('new-quantity-mt').addEventListener('input', autoCalcCost);
+        $('new-price').addEventListener('input', autoCalcCost);
+        $('new-cost-per-mt').addEventListener('input', () => {
+            costManuallyEdited = $('new-cost-per-mt').value !== '';
+        });
+
+        // One listener for all buttons / date inputs inside the table
+        const tbody = $('drum-list');
+        tbody.addEventListener('click', e => {
+            const el = e.target.closest('[data-action]');
+            if (!el) return;
+            if (el.dataset.action === 'qr') viewQRCode(el.dataset.id);
+            if (el.dataset.action === 'deduct') deductStock(el.dataset.id);
+        });
+        tbody.addEventListener('change', e => {
+            const el = e.target.closest('[data-action="payment"]');
+            if (el) updatePaymentDate(el.dataset.id, el.value);
+        });
+
+        // QR modal: close button, click outside, Esc key
+        $('qr-close').addEventListener('click', closeQRCode);
+        $('qr-print').addEventListener('click', () => window.print());
+        $('qr-modal').addEventListener('click', e => { if (e.target === $('qr-modal')) closeQRCode(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQRCode(); });
+
+        // Start
+        if (LOGOUT_ON_LOAD) await client.auth.signOut();
+        const { data: { session } } = await client.auth.getSession();
+        session ? showDashboard() : showLogin();
+    });
 </script>
 </body>
 </html>
